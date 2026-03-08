@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JNPF 依赖分析 - 目录树</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
+            background: #0d1117;
+            min-height: 100vh;
+            padding: 20px;
+            color: #c9d1d9;
+        }
+        .header {
+            max-width: 1800px;
+            margin: 0 auto 20px;
+            padding: 20px;
+            background: #161b22;
+            border-radius: 10px;
+            border: 1px solid #30363d;
+        }
+        .header h1 { color: #58a6ff; font-size: 22px; margin-bottom: 15px; }
+        .search-container { display: flex; gap: 15px; align-items: center; flex-wrap: wrap; }
+        .search-box { flex: 1; min-width: 300px; position: relative; }
+        .search-box input {
+            width: 100%; padding: 12px 15px;
+            background: #0d1117; border: 1px solid #30363d;
+            border-radius: 6px; color: #c9d1d9; font-size: 14px;
+            outline: none; transition: border-color 0.2s;
+        }
+        .search-box input:focus { border-color: #58a6ff; }
+        .search-box input::placeholder { color: #8b949e; }
+        .autocomplete {
+            position: absolute; top: 100%; left: 0; right: 0;
+            background: #161b22; border: 1px solid #30363d;
+            border-radius: 6px; margin-top: 5px;
+            max-height: 300px; overflow-y: auto;
+            z-index: 1000; display: none;
+        }
+        .autocomplete-item {
+            padding: 10px 15px; cursor: pointer;
+            border-bottom: 1px solid #21262d; font-size: 13px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .autocomplete-item:hover { background: #21262d; }
+        .autocomplete-item:last-child { border-bottom: none; }
+        .autocomplete-item .module-name { color: #58a6ff; font-weight: 500; }
+        .autocomplete-item .module-path { color: #8b949e; font-size: 11px; margin-top: 3px; }
+        .autocomplete-item .dependency-tag { padding: 2px 8px; border-radius: 4px; font-size: 11px; }
+        .tag-direct { background: rgba(46, 160, 67, 0.2); color: #3fb950; }
+        .tag-transitive { background: rgba(56, 139, 253, 0.2); color: #58a6ff; }
+        .tag-none { background: rgba(110, 118, 129, 0.2); color: #8b949e; }
+        .btn {
+            padding: 10px 20px; background: #238636; border: none;
+            border-radius: 6px; color: white; font-size: 14px;
+            cursor: pointer; transition: background 0.2s;
+        }
+        .btn:hover { background: #2ea043; }
+        .btn-secondary { background: #21262d; border: 1px solid #30363d; }
+        .btn-secondary:hover { background: #30363d; }
+        .main-content { max-width: 1800px; margin: 0 auto; }
+        .table-container {
+            background: #161b22; border-radius: 10px;
+            border: 1px solid #30363d; overflow: hidden;
+        }
+        .table-header {
+            padding: 15px 20px; background: #0d1117;
+            border-bottom: 1px solid #30363d;
+            display: flex; justify-content: space-between;
+            align-items: center; flex-wrap: wrap; gap: 10px;
+        }
+        .table-header h2 { color: #c9d1d9; font-size: 16px; }
+        .table-actions { display: flex; gap: 10px; }
+        .table-actions button {
+            padding: 6px 12px; font-size: 12px;
+            background: #21262d; border: 1px solid #30363d;
+            color: #c9d1d9; border-radius: 4px; cursor: pointer;
+        }
+        .table-actions button:hover { background: #30363d; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        thead { background: #0d1117; position: sticky; top: 0; z-index: 10; }
+        th {
+            padding: 12px 15px; text-align: left; font-weight: 600;
+            font-size: 12px; color: #8b949e; border-bottom: 1px solid #30363d;
+            text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        th:last-child { text-align: right; }
+        td {
+            padding: 8px 15px; border-bottom: 1px solid #21262d;
+            vertical-align: middle;
+        }
+        tbody tr:hover { background: #21262d; }
+        .tree-cell { display: flex; align-items: center; gap: 0; }
+        .tree-toggle {
+            width: 20px; height: 20px; display: inline-flex;
+            align-items: center; justify-content: center;
+            cursor: pointer; color: #8b949e; font-size: 10px;
+            user-select: none; flex-shrink: 0;
+        }
+        .tree-toggle:hover { color: #58a6ff; }
+        .tree-indent { display: inline-block; width: 24px; flex-shrink: 0; }
+        .tree-icon { margin-right: 6px; font-size: 14px; }
+        .module-label {
+            color: #c9d1d9; font-family: 'Monaco', 'Consolas', monospace;
+            font-size: 13px;
+        }
+        .module-type {
+            display: inline-block; padding: 2px 6px; border-radius: 3px;
+            font-size: 10px; font-weight: 600; margin-left: 8px;
+            text-transform: uppercase;
+        }
+        .type-parent { background: #21262d; color: #8b949e; }
+        .type-controller { background: rgba(210, 166, 35, 0.2); color: #d2a623; }
+        .type-biz { background: rgba(130, 80, 196, 0.2); color: #8250c4; }
+        .type-entity { background: rgba(26, 188, 156, 0.2); color: #1abc9c; }
+        .type-common { background: rgba(46, 204, 113, 0.2); color: #2ecc71; }
+        .type-core { background: rgba(233, 69, 96, 0.2); color: #e94560; }
+        .type-api { background: rgba(56, 139, 253, 0.2); color: #58a6ff; }
+        .dependency-cell { text-align: right; }
+        .dep-badge {
+            display: inline-block; padding: 4px 10px; border-radius: 12px;
+            font-size: 11px; font-weight: 500;
+        }
+        .dep-direct {
+            background: rgba(46, 160, 67, 0.15);
+            color: #3fb950; border: 1px solid rgba(46, 160, 67, 0.3);
+        }
+        .dep-transitive {
+            background: rgba(56, 139, 253, 0.15);
+            color: #58a6ff; border: 1px solid rgba(56, 139, 253, 0.3);
+        }
+        .dep-none {
+            background: rgba(110, 118, 129, 0.15);
+            color: #8b949e; border: 1px solid rgba(110, 118, 129, 0.3);
+        }
+        .hidden { display: none; }
+        .collapsed::before { content: '▶'; }
+        .expanded::before { content: '▼'; }
+        .leaf::before { content: '•'; color: #484f58; }
+        .stats-bar {
+            display: flex; gap: 20px; padding: 15px 20px;
+            background: #0d1117; border-bottom: 1px solid #30363d; flex-wrap: wrap;
+        }
+        .stat-item { display: flex; align-items: center; gap: 8px; }
+        .stat-value { font-size: 18px; font-weight: 700; color: #58a6ff; }
+        .stat-label { font-size: 12px; color: #8b949e; }
+        .info-tip {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 8px 12px; background: rgba(56, 139, 253, 0.1);
+            border: 1px solid rgba(56, 139, 253, 0.2);
+            border-radius: 6px; font-size: 12px; color: #58a6ff;
+        }
+        .root-folder { font-weight: 600; color: #58a6ff; }
+        .target-selector {
+            display: flex; gap: 10px; align-items: center; margin-top: 15px; flex-wrap: wrap;
+        }
+        .target-selector label { color: #8b949e; font-size: 13px; }
+        .target-selector select {
+            padding: 8px 12px; background: #0d1117; border: 1px solid #30363d;
+            border-radius: 6px; color: #c9d1d9; font-size: 13px; outline: none;
+        }
+        .target-selector select:focus { border-color: #58a6ff; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🔍 JNPF 依赖分析工具</h1>
+        <div class="search-container">
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="输入工程名称进行搜索..." autocomplete="off">
+                <div class="autocomplete" id="autocomplete"></div>
+            </div>
+            <button class="btn" onclick="analyzeDependency()">分析依赖</button>
+            <button class="btn btn-secondary" onclick="expandAll()">全部展开</button>
+            <button class="btn btn-secondary" onclick="collapseAll()">全部折叠</button>
+        </div>
+        <div class="target-selector">
+            <label>🎯 分析目标:</label>
+            <select id="targetSelect" onchange="selectTargetModule()">
+                <option value="">-- 选择要分析的启动模块 --</option>
+            </select>
+            <span class="info-tip">💡 提示：点击行可以展开/折叠子模块</span>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="table-container">
+            <div class="table-header">
+                <h2>📂 工程目录结构</h2>
+                <div class="table-actions">
+                    <button onclick="filterDirect()">只看直接依赖</button>
+                    <button onclick="filterAll()">显示全部</button>
+                    <button onclick="resetTarget()">重置目标</button>
+                </div>
+            </div>
+            <div class="stats-bar">
+                <div class="stat-item">
+                    <span class="stat-value" id="totalModules">0</span>
+                    <span class="stat-label">总模块数</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-value" style="color: #3fb950;" id="directDeps">0</span>
+                    <span class="stat-label">直接依赖</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-value" style="color: #58a6ff;" id="transitiveDeps">0</span>
+                    <span class="stat-label">传递依赖</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-value" style="color: #8b949e;" id="noDeps">0</span>
+                    <span class="stat-label">无依赖</span>
+                </div>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 70%;">工程目录 (4 空格缩进)</th>
+                        <th style="width: 30%; text-align: right;">依赖状态</th>
+                    </tr>
+                </thead>
+                <tbody id="treeBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 引入外部数据文件 -->
+    <script src="dependency-data.js"></script>
+    <script>
+        // 使用全局数据
+        const moduleData = MODULE_DATA;
+        const targetModules = TARGET_MODULES;
+
+        // 构建模块映射
+        const moduleMap = {};
+        moduleData.forEach(m => {
+            moduleMap[m.artifactId] = { ...m, expanded: true };
+        });
+
+        // 当前分析目标
+        let currentTargetId = 'jnpf-admin';
+        let directDependencies = [];
+        let transitiveDependencies = [];
+        let filterMode = 'all';
+
+        // 计算传递依赖
+        function getTransitiveDeps(targetDeps) {
+            const allDeps = new Set();
+            const visited = new Set();
+
+            function collectDeps(moduleId) {
+                if (visited.has(moduleId)) return;
+                visited.add(moduleId);
+
+                const module = moduleMap[moduleId];
+                if (!module) return;
+
+                (module.deps || []).forEach(dep => {
+                    if (!targetDeps.includes(dep)) {
+                        allDeps.add(dep);
+                    }
+                    collectDeps(dep);
+                });
+            }
+
+            targetDeps.forEach(collectDeps);
+            return Array.from(allDeps);
+        }
+
+        // 设置分析目标
+        function setTarget(targetId) {
+            const targetModule = moduleMap[targetId];
+            if (!targetModule) return;
+
+            currentTargetId = targetId;
+            directDependencies = [...(targetModule.deps || [])];
+            transitiveDependencies = getTransitiveDeps(directDependencies);
+
+            // 更新下拉框
+            document.getElementById('targetSelect').value = targetId;
+        }
+
+        // 判断依赖类型
+        function getDependencyType(moduleId) {
+            if (moduleId === currentTargetId) return 'target';
+            if (directDependencies.includes(moduleId)) return 'direct';
+            if (transitiveDependencies.includes(moduleId)) return 'transitive';
+            return 'none';
+        }
+
+        // 渲染树形结构
+        function renderTree() {
+            const tbody = document.getElementById('treeBody');
+            tbody.innerHTML = '';
+
+            let total = 0, direct = 0, transitive = 0, none = 0;
+
+            function renderNode(node, indent = 0, parentExpanded = true) {
+                if (!node) return;
+
+                const isVisible = filterMode === 'all' ||
+                    node.depType === 'direct' ||
+                    node.depType === 'target';
+
+                if (!isVisible) return;
+
+                total++;
+                if (node.depType === 'direct') direct++;
+                else if (node.depType === 'transitive') transitive++;
+                else if (node.depType === 'none' || node.depType === 'target') none++;
+
+                const row = document.createElement('tr');
+                row.className = parentExpanded ? '' : 'hidden';
+                row.dataset.id = node.artifactId;
+
+                const depTypeClass = {
+                    'target': 'dep-direct',
+                    'direct': 'dep-direct',
+                    'transitive': 'dep-transitive',
+                    'none': 'dep-none'
+                }[node.depType] || 'dep-none';
+
+                const depTypeText = {
+                    'target': '目标模块',
+                    'direct': '直接依赖',
+                    'transitive': '传递依赖',
+                    'none': '无依赖'
+                }[node.depType] || '无依赖';
+
+                const hasChildren = node.children && node.children.length > 0;
+                const toggleClass = hasChildren ? (node.expanded ? 'expanded' : 'collapsed') : 'leaf';
+                const typeClass = `type-${node.type}`;
+
+                const isRoot = ROOT_DIRECTORIES.includes(node.artifactId) ||
+                    ['jnpf-java-boot', 'jnpf-common', 'jnpf-file-core-starter',
+                     'jnpf-java-datareport-univer', 'jnpf-java-datareport-univer-core',
+                     'jnpf-java-tenant', 'jnpf-scheduletask', 'jnpf-sso-starter',
+                     'jnpf-workflow', 'jnpf-workflow-core', 'jnpf-file-preview', 'sso-all-server']
+                    .includes(node.artifactId);
+                const icon = isRoot ? '📦' : (hasChildren ? '📁' : '📄');
+
+                row.innerHTML = `
+                    <td>
+                        <div class="tree-cell" style="${indent > 0 ? 'padding-left: ' + (indent * 24) + 'px;' : ''}">
+                            <span class="tree-toggle ${toggleClass}" onclick="toggleNode('${node.artifactId}')"></span>
+                            <span class="tree-icon">${icon}</span>
+                            <span class="module-label ${isRoot ? 'root-folder' : ''}">${node.artifactId}</span>
+                            <span class="module-type ${typeClass}">${node.type}</span>
+                        </div>
+                        <div class="path-preview" style="margin-top: 4px; color: #8b949e; font-family: monospace; font-size: 11px;">
+                            ${node.path}
+                        </div>
+                    </td>
+                    <td class="dependency-cell">
+                        <span class="dep-badge ${depTypeClass}">${depTypeText}</span>
+                    </td>
+                `;
+
+                tbody.appendChild(row);
+
+                if (hasChildren && node.expanded) {
+                    node.children.forEach(childId => {
+                        const childNode = moduleMap[childId];
+                        if (childNode) {
+                            childNode.depType = getDependencyType(childId);
+                            renderNode(childNode, indent + 1, parentExpanded);
+                        }
+                    });
+                }
+            }
+
+            ROOT_DIRECTORIES.forEach(rootId => {
+                const root = moduleMap[rootId];
+                if (root) {
+                    root.depType = getDependencyType(rootId);
+                    renderNode(root);
+                }
+            });
+
+            document.getElementById('totalModules').textContent = total;
+            document.getElementById('directDeps').textContent = direct;
+            document.getElementById('transitiveDeps').textContent = transitive;
+            document.getElementById('noDeps').textContent = none;
+        }
+
+        // 切换节点展开/折叠
+        function toggleNode(id) {
+            const node = moduleMap[id];
+            if (node && node.children && node.children.length > 0) {
+                node.expanded = !node.expanded;
+                renderTree();
+            }
+        }
+
+        // 全部展开
+        function expandAll() {
+            Object.values(moduleMap).forEach(node => {
+                if (node.children && node.children.length > 0) node.expanded = true;
+            });
+            renderTree();
+        }
+
+        // 全部折叠
+        function collapseAll() {
+            Object.values(moduleMap).forEach(node => {
+                if (node.children && node.children.length > 0) node.expanded = false;
+            });
+            renderTree();
+        }
+
+        // 过滤直接依赖
+        function filterDirect() {
+            filterMode = 'direct';
+            expandAll();
+            renderTree();
+        }
+
+        // 显示全部
+        function filterAll() {
+            filterMode = 'all';
+            renderTree();
+        }
+
+        // 重置目标
+        function resetTarget() {
+            setTarget('jnpf-admin');
+            filterMode = 'all';
+            renderTree();
+        }
+
+        // 选择目标模块
+        function selectTargetModule() {
+            const select = document.getElementById('targetSelect');
+            const targetId = select.value;
+            if (targetId) {
+                // 同步到搜索框
+                searchInput.value = targetId;
+                setTarget(targetId);
+                renderTree();
+            }
+        }
+
+        // 初始化目标选择器
+        function initTargetSelector() {
+            const select = document.getElementById('targetSelect');
+            targetModules.forEach(m => {
+                const option = document.createElement('option');
+                option.value = m.id;
+                option.textContent = `${m.name} (${m.path})`;
+                select.appendChild(option);
+            });
+        }
+
+        // 自动完成搜索
+        const searchInput = document.getElementById('searchInput');
+        const autocomplete = document.getElementById('autocomplete');
+
+        searchInput.addEventListener('input', function() {
+            const query = this.value.trim().toLowerCase();
+            if (query.length === 0) {
+                autocomplete.style.display = 'none';
+                return;
+            }
+
+            const matches = moduleData.filter(m =>
+                m.artifactId.toLowerCase().includes(query) ||
+                m.path.toLowerCase().includes(query)
+            ).slice(0, 15);
+
+            if (matches.length === 0) {
+                autocomplete.style.display = 'none';
+                return;
+            }
+
+            autocomplete.innerHTML = matches.map(m => {
+                const depType = getDependencyType(m.artifactId);
+                const tagClass = depType === 'direct' || depType === 'target' ? 'tag-direct' :
+                                depType === 'transitive' ? 'tag-transitive' : 'tag-none';
+                const tagText = depType === 'target' ? '目标模块' :
+                               depType === 'direct' ? '直接依赖' :
+                               depType === 'transitive' ? '传递依赖' : '无依赖';
+
+                return `
+                    <div class="autocomplete-item" onclick="selectModule('${m.artifactId}')">
+                        <div>
+                            <span class="module-name">${m.artifactId.replace(new RegExp(query, 'gi'), match => `<mark style="background: rgba(88, 166, 255, 0.3); color: #fff;">${match}</mark>`)}</span>
+                            <div class="module-path">${m.path}</div>
+                        </div>
+                        <span class="dependency-tag ${tagClass}">${tagText}</span>
+                    </div>
+                `;
+            }).join('');
+
+            autocomplete.style.display = 'block';
+        });
+
+        // 选择模块
+        function selectModule(id) {
+            searchInput.value = id;
+            autocomplete.style.display = 'none';
+
+            // 如果是目标模块，直接设置
+            const targetModule = targetModules.find(m => m.id === id);
+            if (targetModule) {
+                setTarget(id);
+                renderTree();
+            } else {
+                // 否则只是高亮显示
+                Object.values(moduleMap).forEach(node => {
+                    if (node.children && node.children.length > 0) node.expanded = true;
+                });
+                renderTree();
+                setTimeout(() => {
+                    const row = document.querySelector(`tr[data-id="${id}"]`);
+                    if (row) {
+                        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        row.style.background = 'rgba(56, 139, 253, 0.2)';
+                        setTimeout(() => row.style.background = '', 2000);
+                    }
+                }, 100);
+            }
+        }
+
+        // 分析依赖
+        function analyzeDependency() {
+            const query = searchInput.value.trim();
+            if (!query) {
+                alert('请输入要分析的工程名称');
+                return;
+            }
+
+            // 先在 moduleData 中查找
+            let module = moduleData.find(m => m.artifactId.toLowerCase() === query.toLowerCase());
+
+            // 如果没找到，再在 targetModules 中查找
+            if (!module) {
+                const targetModule = targetModules.find(m => m.id.toLowerCase() === query.toLowerCase());
+                if (targetModule) {
+                    module = moduleMap[targetModule.id];
+                }
+            }
+
+            if (!module) {
+                alert(`未找到工程：${query}`);
+                return;
+            }
+
+            setTarget(module.artifactId);
+            renderTree();
+        }
+
+        // 点击外部关闭自动完成
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.search-box')) {
+                autocomplete.style.display = 'none';
+            }
+        });
+
+        // 初始化
+        initTargetSelector();
+        setTarget('jnpf-admin');
+        renderTree();
+    </script>
+</body>
+</html>

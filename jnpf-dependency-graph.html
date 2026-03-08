@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JNPF Java Boot 依赖关系图</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: #1a1a2e;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        h1 {
+            text-align: center;
+            color: #eee;
+            margin-bottom: 10px;
+            font-size: 24px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #888;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+        .legend {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #16213e;
+            border-radius: 8px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #ccc;
+            font-size: 13px;
+        }
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+        }
+        .container {
+            display: flex;
+            gap: 20px;
+        }
+        .sidebar {
+            width: 300px;
+            flex-shrink: 0;
+        }
+        .panel {
+            background: #16213e;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+        .panel h3 {
+            color: #eee;
+            font-size: 14px;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #333;
+        }
+        .module-list {
+            list-style: none;
+        }
+        .module-list li {
+            padding: 6px 10px;
+            margin: 4px 0;
+            background: #1a1a2e;
+            border-radius: 4px;
+            color: #ccc;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .module-list li:hover {
+            background: #0f3460;
+            color: #fff;
+        }
+        .module-list li.core { border-left: 3px solid #e94560; }
+        .module-list li.boot { border-left: 3px solid #0f3460; }
+        .module-list li.biz { border-left: 3px solid #533483; }
+        .module-list li.entity { border-left: 3px solid #16a085; }
+        .module-list li.controller { border-left: 3px solid #f39c12; }
+        .module-list li.common { border-left: 3px solid #27ae60; }
+
+        .main-content {
+            flex: 1;
+            overflow: auto;
+        }
+        .diagram-container {
+            background: #16213e;
+            border-radius: 8px;
+            padding: 20px;
+            overflow-x: auto;
+        }
+        .tree {
+            display: inline-block;
+            min-width: 100%;
+        }
+        .node {
+            display: inline-block;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: bold;
+            text-align: center;
+            position: relative;
+            margin: 5px;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .node:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        .node.core { background: linear-gradient(135deg, #e94560, #c0392b); color: white; }
+        .node.boot { background: linear-gradient(135deg, #3498db, #2980b9); color: white; }
+        .node.biz { background: linear-gradient(135deg, #9b59b6, #8e44ad); color: white; }
+        .node.entity { background: linear-gradient(135deg, #1abc9c, #16a085); color: white; }
+        .node.controller { background: linear-gradient(135deg, #f1c40f, #f39c12); color: #333; }
+        .node.common { background: linear-gradient(135deg, #2ecc71, #27ae60); color: white; }
+        .node.parent { background: linear-gradient(135deg, #34495e, #2c3e50); color: white; }
+
+        .level {
+            margin: 15px 0;
+            padding: 15px;
+            background: rgba(255,255,255,0.02);
+            border-radius: 8px;
+        }
+        .level-title {
+            color: #888;
+            font-size: 13px;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .modules-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+        .arrow {
+            color: #666;
+            font-size: 20px;
+            margin: 0 10px;
+        }
+        .dependency-box {
+            background: #1a1a2e;
+            border: 1px solid #333;
+            border-radius: 6px;
+            padding: 12px;
+            margin: 10px 0;
+        }
+        .dependency-box h4 {
+            color: #e94560;
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+        .dep-item {
+            display: inline-block;
+            background: #0f3460;
+            color: #ccc;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            margin: 3px;
+        }
+        .info-section {
+            background: #16213e;
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        .info-section h3 {
+            color: #eee;
+            margin-bottom: 15px;
+        }
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+        }
+        .info-card {
+            background: #1a1a2e;
+            padding: 15px;
+            border-radius: 6px;
+        }
+        .info-card h4 {
+            color: #e94560;
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+        .info-card p {
+            color: #888;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #333;
+            font-size: 12px;
+        }
+        th {
+            background: #0f3460;
+            color: #eee;
+        }
+        td {
+            color: #ccc;
+        }
+        .highlight {
+            color: #e94560;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>JNPF Java Boot 依赖关系图</h1>
+    <p class="subtitle">基于 jnpf-java-boot/jnpf-admin 的完整依赖分析</p>
+
+    <div class="legend">
+        <div class="legend-item">
+            <div class="legend-color" style="background: linear-gradient(135deg, #e94560, #c0392b);"></div>
+            <span>核心入口 (Core)</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: linear-gradient(135deg, #3498db, #2980b9);"></div>
+            <span>启动模块 (Boot)</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: linear-gradient(135deg, #9b59b6, #8e44ad);"></div>
+            <span>业务层 (Biz)</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: linear-gradient(135deg, #1abc9c, #16a085);"></div>
+            <span>实体层 (Entity)</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: linear-gradient(135deg, #f1c40f, #f39c12);"></div>
+            <span>控制器层 (Controller)</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: linear-gradient(135deg, #2ecc71, #27ae60);"></div>
+            <span>公共模块 (Common)</span>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="sidebar">
+            <div class="panel">
+                <h3>📦 一级依赖 (jnpf-admin 直接依赖)</h3>
+                <ul class="module-list">
+                    <li class="controller">jnpf-file-controller</li>
+                    <li class="controller">jnpf-extend-controller</li>
+                    <li class="controller">jnpf-system-controller</li>
+                    <li class="controller">jnpf-message-controller</li>
+                    <li class="controller">jnpf-permission-controller</li>
+                    <li class="controller">jnpf-visualdev-base-controller</li>
+                    <li class="controller">jnpf-visualdev-onlinedev-controller</li>
+                    <li class="controller">jnpf-visualdev-generater-controller</li>
+                    <li class="controller">jnpf-visualdev-portal-controller</li>
+                    <li class="controller">jnpf-visualdata-controller</li>
+                    <li class="core">jnpf-exception</li>
+                    <li class="controller">jnpf-oauth-controller</li>
+                    <li class="controller">jnpf-example-controller</li>
+                    <li class="controller">jnpf-app-controller</li>
+                    <li class="controller">jnpf-visualdev-integrate-controller</li>
+                    <li class="controller">jnpf-flowable-controller</li>
+                    <li class="common">jnpf-common-i18n</li>
+                </ul>
+            </div>
+            <div class="panel">
+                <h3>🔧 必选模块说明</h3>
+                <ul class="module-list">
+                    <li class="core">jnpf-admin - 主启动模块</li>
+                    <li class="common">jnpf-common-all - 公共依赖聚合</li>
+                    <li class="boot">jnpf-provider - 核心数据提供者</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="diagram-container">
+                <h3 style="color: #eee; margin-bottom: 20px;">依赖层次结构图</h3>
+
+                <div class="level">
+                    <div class="level-title">Level 0 - 目标模块</div>
+                    <div class="modules-row">
+                        <span class="node core">jnpf-admin</span>
+                    </div>
+                </div>
+
+                <div style="text-align: center; color: #666;">⬇ 依赖</div>
+
+                <div class="level">
+                    <div class="level-title">Level 1 - Controller 层 (直接依赖)</div>
+                    <div class="modules-row">
+                        <span class="node controller">jnpf-file-controller</span>
+                        <span class="node controller">jnpf-system-controller</span>
+                        <span class="node controller">jnpf-extend-controller</span>
+                        <span class="node controller">jnpf-message-controller</span>
+                        <span class="node controller">jnpf-permission-controller</span>
+                        <span class="node controller">jnpf-oauth-controller</span>
+                        <span class="node controller">jnpf-app-controller</span>
+                        <span class="node controller">jnpf-example-controller</span>
+                        <span class="node controller">jnpf-flowable-controller</span>
+                        <span class="node controller">jnpf-visualdata-controller</span>
+                        <span class="node core">jnpf-exception</span>
+                        <span class="node common">jnpf-common-i18n</span>
+                    </div>
+                </div>
+
+                <div style="text-align: center; color: #666;">⬇ 依赖</div>
+
+                <div class="level">
+                    <div class="level-title">Level 2 - Biz 层</div>
+                    <div class="modules-row">
+                        <span class="node biz">jnpf-file-biz</span>
+                        <span class="node biz">jnpf-system-biz</span>
+                        <span class="node biz">jnpf-extend-biz</span>
+                        <span class="node biz">jnpf-message-biz</span>
+                        <span class="node biz">jnpf-permission-biz</span>
+                        <span class="node biz">jnpf-oauth-biz</span>
+                        <span class="node biz">jnpf-app-biz</span>
+                        <span class="node biz">jnpf-example-biz</span>
+                        <span class="node biz">jnpf-flowable-biz</span>
+                        <span class="node biz">jnpf-visualdata-biz</span>
+                        <span class="node biz">jnpf-visualdev-base-biz</span>
+                        <span class="node biz">jnpf-visualdev-onlinedev-biz</span>
+                        <span class="node biz">jnpf-visualdev-generater-biz</span>
+                        <span class="node biz">jnpf-visualdev-portal-biz</span>
+                        <span class="node biz">jnpf-visualdev-integrate-biz</span>
+                    </div>
+                </div>
+
+                <div style="text-align: center; color: #666;">⬇ 依赖</div>
+
+                <div class="level">
+                    <div class="level-title">Level 3 - Entity 层 & 核心公共模块</div>
+                    <div class="modules-row">
+                        <span class="node entity">jnpf-file-entity</span>
+                        <span class="node entity">jnpf-system-entity</span>
+                        <span class="node entity">jnpf-extend-entity</span>
+                        <span class="node entity">jnpf-message-entity</span>
+                        <span class="node entity">jnpf-permission-entity</span>
+                        <span class="node entity">jnpf-oauth-entity</span>
+                        <span class="node entity">jnpf-app-entity</span>
+                        <span class="node entity">jnpf-example-entity</span>
+                        <span class="node entity">jnpf-flowable-entity</span>
+                        <span class="node entity">jnpf-visualdata-entity</span>
+                        <span class="node common" style="background: linear-gradient(135deg, #e74c3c, #c0392b);">jnpf-common-all</span>
+                        <span class="node boot">jnpf-provider</span>
+                        <span class="node boot">jnpf-generater-base</span>
+                        <span class="node biz">jnpf-oauth-api</span>
+                    </div>
+                </div>
+
+                <div style="text-align: center; color: #666;">⬇ 依赖</div>
+
+                <div class="level">
+                    <div class="level-title">Level 4 - 基础 Common 模块</div>
+                    <div class="modules-row">
+                        <span class="node common">jnpf-common-core</span>
+                        <span class="node common">jnpf-common-database</span>
+                        <span class="node common">jnpf-common-file</span>
+                        <span class="node common">jnpf-common-office</span>
+                        <span class="node common">jnpf-common-event</span>
+                        <span class="node common">jnpf-common-swagger</span>
+                        <span class="node common">jnpf-common-redis</span>
+                        <span class="node common">jnpf-common-auth</span>
+                        <span class="node common">jnpf-common-security</span>
+                        <span class="node common">jnpf-common-sms</span>
+                        <span class="node common">jnpf-common-socials</span>
+                        <span class="node common">jnpf-common-connector</span>
+                        <span class="node common">jnpf-common-ai</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="info-section">
+                <h3>📊 模块分类统计</h3>
+                <table>
+                    <tr>
+                        <th>层级</th>
+                        <th>模块数量</th>
+                        <th>说明</th>
+                    </tr>
+                    <tr>
+                        <td><span class="highlight">Level 0</span> - 目标模块</td>
+                        <td>1</td>
+                        <td>jnpf-admin (主启动入口)</td>
+                    </tr>
+                    <tr>
+                        <td><span class="highlight">Level 1</span> - Controller 层</td>
+                        <td>~16</td>
+                        <td>REST API 控制器层</td>
+                    </tr>
+                    <tr>
+                        <td><span class="highlight">Level 2</span> - Biz 层</td>
+                        <td>~15</td>
+                        <td>业务逻辑层</td>
+                    </tr>
+                    <tr>
+                        <td><span class="highlight">Level 3</span> - Entity 层</td>
+                        <td>~14</td>
+                        <td>数据实体层 + 核心聚合模块</td>
+                    </tr>
+                    <tr>
+                        <td><span class="highlight">Level 4</span> - Common 层</td>
+                        <td>~13</td>
+                        <td>基础公共模块</td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="info-section">
+                <h3>🔍 关键依赖说明</h3>
+                <div class="info-grid">
+                    <div class="info-card">
+                        <h4>jnpf-admin</h4>
+                        <p>主启动模块，聚合所有业务模块的 Controller，是应用的入口点。依赖所有业务 controller 模块。</p>
+                    </div>
+                    <div class="info-card">
+                        <h4>jnpf-common-all</h4>
+                        <p>公共依赖聚合模块，包含：common-core, common-database, common-file, common-office, common-event, common-swagger。是所有实体模块的基础依赖。</p>
+                    </div>
+                    <div class="info-card">
+                        <h4>jnpf-provider</h4>
+                        <p>核心数据提供者，聚合所有 entity 模块，提供统一的数据访问接口。依赖 common-all 和所有 entity 模块。</p>
+                    </div>
+                    <div class="info-card">
+                        <h4>jnpf-exception</h4>
+                        <p>全局异常处理模块，依赖 common-auth, common-all, oauth-entity。提供统一的异常处理机制。</p>
+                    </div>
+                    <div class="info-card">
+                        <h4>jnpf-system-biz</h4>
+                        <p>系统核心业务模块，被多个 biz 模块依赖 (file, extend, oauth, permission 等)。提供系统基础功能。</p>
+                    </div>
+                    <div class="info-card">
+                        <h4>视觉开发模块 (visualdev)</h4>
+                        <p>包含 5 个子模块：base, onlinedev, generater, portal, integrate。每个子模块都有 entity/biz/controller 三层结构。</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="info-section">
+                <h3>📋 完整模块清单</h3>
+                <table>
+                    <tr>
+                        <th>模块名称</th>
+                        <th>类型</th>
+                        <th>主要依赖</th>
+                    </tr>
+                    <tr class="highlight"><td>jnpf-admin</td><td>Core</td><td>所有 controller 模块</td></tr>
+                    <tr><td>jnpf-file-controller</td><td>Controller</td><td>jnpf-file-biz</td></tr>
+                    <tr><td>jnpf-file-biz</td><td>Biz</td><td>jnpf-file-entity, jnpf-system-biz</td></tr>
+                    <tr><td>jnpf-file-entity</td><td>Entity</td><td>jnpf-common-all</td></tr>
+                    <tr><td>jnpf-system-controller</td><td>Controller</td><td>jnpf-system-biz</td></tr>
+                    <tr><td>jnpf-system-biz</td><td>Biz</td><td>jnpf-provider, jnpf-oauth-api</td></tr>
+                    <tr><td>jnpf-system-entity</td><td>Entity</td><td>jnpf-common-all</td></tr>
+                    <tr><td>jnpf-extend-controller</td><td>Controller</td><td>jnpf-extend-biz, jnpf-provider</td></tr>
+                    <tr><td>jnpf-extend-biz</td><td>Biz</td><td>jnpf-extend-entity, jnpf-system-biz</td></tr>
+                    <tr><td>jnpf-extend-entity</td><td>Entity</td><td>jnpf-common-all</td></tr>
+                    <tr><td>jnpf-oauth-controller</td><td>Controller</td><td>jnpf-oauth-biz</td></tr>
+                    <tr><td>jnpf-oauth-biz</td><td>Biz</td><td>jnpf-oauth-entity, jnpf-system-biz</td></tr>
+                    <tr><td>jnpf-oauth-entity</td><td>Entity</td><td>jnpf-common-all, jnpf-system-entity</td></tr>
+                    <tr><td>jnpf-oauth-api</td><td>API</td><td>jnpf-oauth-entity</td></tr>
+                    <tr><td>jnpf-permission-controller</td><td>Controller</td><td>jnpf-permission-biz</td></tr>
+                    <tr><td>jnpf-permission-biz</td><td>Biz</td><td>jnpf-provider, jnpf-system-biz</td></tr>
+                    <tr><td>jnpf-permission-entity</td><td>Entity</td><td>jnpf-common-all, jnpf-system-entity</td></tr>
+                    <tr><td>jnpf-provider</td><td>Core</td><td>jnpf-common-all, 所有 entity 模块</td></tr>
+                    <tr><td>jnpf-generater-base</td><td>Core</td><td>jnpf-provider, jnpf-visualdev-onlinedev-biz</td></tr>
+                    <tr><td>jnpf-common-all</td><td>Common</td><td>common-core/database/file/office/event/swagger</td></tr>
+                    <tr><td>jnpf-exception</td><td>Core</td><td>common-auth, common-all, oauth-entity</td></tr>
+                    <tr><td>jnpf-common-i18n</td><td>Common</td><td>基础国际化模块</td></tr>
+                </table>
+            </div>
+
+            <div class="info-section">
+                <h3>💡 使用建议</h3>
+                <div class="info-card">
+                    <h4>最小依赖集 (仅运行 jnpf-admin)</h4>
+                    <p style="margin-top: 10px;">
+                        如果您只需要使用 <span class="highlight">jnpf-java-boot/jnpf-admin</span> 模块，您需要以下完整依赖树：
+                    </p>
+                    <ul style="margin-top: 10px; margin-left: 20px; color: #888; font-size: 12px; line-height: 1.8;">
+                        <li>jnpf-java-boot 下的所有 modules (在 pom.xml 中定义)</li>
+                        <li>jnpf-common 下的所有基础 common 模块</li>
+                        <li>第三方依赖：Spring Boot 3, MyBatis-Plus, Druid, Redis, Sa-Token 等</li>
+                    </ul>
+                    <p style="margin-top: 10px; color: #e94560;">
+                        ⚠️ 注意：由于模块间存在复杂的交叉依赖，建议完整引入整个 jnpf-java-boot 项目，不要尝试单独裁剪某些模块。
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="info-section" style="margin-top: 20px;">
+        <h3>🗺️ 简化依赖树形图</h3>
+        <pre style="background: #1a1a2e; padding: 20px; border-radius: 6px; color: #2ecc71; font-size: 11px; line-height: 1.6; overflow-x: auto;">
+jnpf-admin (目标模块)
+├── jnpf-file-controller
+│   └── jnpf-file-biz
+│       ├── jnpf-file-entity
+│       │   └── jnpf-common-all
+│       ├── jnpf-system-biz
+│       │   ├── jnpf-provider
+│       │   │   ├── jnpf-common-all (*)
+│       │   │   └── [所有 entity 模块]
+│       │   └── jnpf-oauth-api
+│       └── jnpf-exception
+│           ├── jnpf-common-auth
+│           ├── jnpf-common-all (*)
+│           └── jnpf-oauth-entity
+├── jnpf-extend-controller
+│   └── jnpf-extend-biz
+│       ├── jnpf-extend-entity
+│       │   └── jnpf-common-all (*)
+│       └── jnpf-system-biz (*)
+├── jnpf-system-controller
+│   └── jnpf-system-biz (*)
+├── jnpf-message-controller
+│   └── jnpf-message-biz
+│       └── jnpf-message-entity
+│           └── jnpf-common-all (*)
+├── jnpf-permission-controller
+│   └── jnpf-permission-biz
+│       ├── jnpf-provider (*)
+│       └── jnpf-system-biz (*)
+├── jnpf-oauth-controller
+│   └── jnpf-oauth-biz
+│       ├── jnpf-oauth-entity (*)
+│       └── jnpf-system-biz (*)
+├── jnpf-app-controller
+│   └── jnpf-app-biz
+│       └── jnpf-app-entity
+├── jnpf-example-controller
+│   └── jnpf-example-biz
+│       └── jnpf-example-entity
+├── jnpf-flowable-controller
+│   └── jnpf-flowable-biz
+│       └── jnpf-flowable-entity
+├── jnpf-visualdata-controller
+│   ├── jnpf-visualdata-biz
+│   └── jnpf-visualdata-entity
+├── jnpf-visualdev-*-controller (5 个模块)
+│   └── jnpf-visualdev-*-biz
+│       └── jnpf-visualdev-*-entity
+├── jnpf-common-i18n
+└── jnpf-generater-base
+    ├── jnpf-provider (*)
+    └── jnpf-visualdev-onlinedev-biz
+
+注：(*) 表示该模块被多处引用
+        </pre>
+    </div>
+</body>
+</html>
