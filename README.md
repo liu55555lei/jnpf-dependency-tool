@@ -1,4 +1,4 @@
-# JNPF 依赖分析工具
+# Maven Dependency Analyzer
 
 > 一键分析 Maven 多模块项目依赖关系，生成可视化依赖树
 
@@ -11,10 +11,10 @@
 这是一个 Maven 多模块项目依赖分析工具集，包含：
 
 1. **maven-analyzer** - Java 命令行工具，自动扫描 Maven 项目并生成依赖数据
-2. **jnpf-dependency-tree.html** - 交互式依赖关系可视化页面
+2. **dependency-tree.html** - 交互式依赖关系可视化页面
 3. **dependency-data.js** - 依赖关系数据文件
 
-适用于分析大型 Maven 多模块项目（如 JNPF、MaxKey 等）的依赖结构。
+适用于分析大型 Maven 多模块项目的依赖结构。
 
 ## 🚀 快速开始
 
@@ -35,25 +35,25 @@ maven-analyzer/target/maven-analyzer-1.0.0-jar-with-dependencies.jar
 ```bash
 # 基本用法
 java -jar maven-analyzer/target/maven-analyzer-1.0.0-jar-with-dependencies.jar \
-  -d /path/to/your/project \
+  -d /path/to/your/maven-project \
   -o dependency-data.js
 
 # 详细输出模式
 java -jar maven-analyzer/target/maven-analyzer-1.0.0-jar-with-dependencies.jar \
-  -d /path/to/your/project \
+  -d /path/to/your/maven-project \
   -o dependency-data.js \
   -v
 ```
 
 ### 3. 查看依赖关系
 
-用浏览器打开 `jnpf-dependency-tree.html`，即可看到可视化的依赖关系图。
+用浏览器打开 `dependency-tree.html`，即可看到可视化的依赖关系图。
 
 ## 📋 功能特性
 
 ### maven-analyzer 工具特性
 
-- ✅ 自动扫描目录下所有 Maven 模块（pom.xml）
+- ✅ 自动扫描目录下所有 Maven 模块（pom.xml 文件）
 - ✅ 解析模块间的依赖关系
 - ✅ 识别项目根目录和层级结构
 - ✅ 自动检测可执行的启动模块
@@ -97,7 +97,7 @@ java -jar maven-analyzer/target/maven-analyzer-1.0.0-jar-with-dependencies.jar \
 
 ```bash
 java -jar maven-analyzer/target/maven-analyzer-1.0.0-jar-with-dependencies.jar \
-  -d /path/to/project \
+  -d /path/to/maven-project \
   -e target,.git,docs \
   -o dependency-data.js
 ```
@@ -106,8 +106,8 @@ java -jar maven-analyzer/target/maven-analyzer-1.0.0-jar-with-dependencies.jar \
 
 ```bash
 java -jar maven-analyzer/target/maven-analyzer-1.0.0-jar-with-dependencies.jar \
-  -d /path/to/project \
-  -t jnpf-admin,xxl-job-admin,maxkey-web-maxkey \
+  -d /path/to/maven-project \
+  -t myapp-admin,myapp-web,myapp-scheduler \
   -o dependency-data.js
 ```
 
@@ -115,7 +115,7 @@ java -jar maven-analyzer/target/maven-analyzer-1.0.0-jar-with-dependencies.jar \
 
 ```bash
 java -jar maven-analyzer/target/maven-analyzer-1.0.0-jar-with-dependencies.jar \
-  -d /path/to/project \
+  -d /path/to/maven-project \
   -v
 ```
 
@@ -127,14 +127,15 @@ java -jar maven-analyzer/target/maven-analyzer-1.0.0-jar-with-dependencies.jar \
 │   ├── src/
 │   │   └── main/
 │   │       └── java/
-│   │           └── com/jnpf/analyzer/
-│   │               └── MavenAnalyzer.java
+│   │           └── com/jeesrc/tools/
+│   │               └── maven-analyzer/
+│   │                   └── MavenAnalyzer.java
 │   ├── pom.xml
 │   ├── README.md
 │   └── target/
 │       └── maven-analyzer-1.0.0-jar-with-dependencies.jar
-├── jnpf-dependency-tree.html # 依赖关系可视化页面
-├── jnpf-dependency-graph.html # 静态依赖关系图
+├── dependency-tree.html      # 依赖关系可视化页面
+├── dependency-graph.html     # 静态依赖关系图
 ├── dependency-data.js        # 依赖关系数据（由工具生成）
 └── README.md                 # 本文件
 ```
@@ -159,20 +160,20 @@ java -jar maven-analyzer/target/maven-analyzer-1.0.0-jar-with-dependencies.jar \
 ```javascript
 // 1. 根目录列表
 const ROOT_DIRECTORIES = [
-    'jnpf-java-boot',
-    'jnpf-common',
-    'sso-all-server',
+    'myapp-java-boot',
+    'myapp-common',
+    'myapp-sso-server',
     // ...
 ];
 
 // 2. 模块数据
 const MODULE_DATA = [
     {
-        artifactId: 'jnpf-admin',
-        path: 'jnpf-java-boot/jnpf-admin',
+        artifactId: 'myapp-admin',
+        path: 'myapp-java-boot/myapp-admin',
         type: 'core',
         level: 1,
-        deps: ['jnpf-file-controller', 'jnpf-system-controller', ...],
+        deps: ['myapp-file-controller', 'myapp-system-controller', ...],
         children: []
     },
     // ...
@@ -181,9 +182,9 @@ const MODULE_DATA = [
 // 3. 目标模块列表（可分析的启动入口）
 const TARGET_MODULES = [
     {
-        id: 'jnpf-admin',
-        name: 'Jnpf Admin',
-        path: 'jnpf-java-boot/jnpf-admin',
+        id: 'myapp-admin',
+        name: 'Myapp Admin',
+        path: 'myapp-java-boot/myapp-admin',
         description: 'Auto-detected'
     },
     // ...
@@ -192,7 +193,7 @@ const TARGET_MODULES = [
 
 ## 🖥️ HTML 页面使用说明
 
-### jnpf-dependency-tree.html
+### dependency-tree.html
 
 1. 用浏览器打开文件
 2. 从顶部下拉框选择要分析的启动模块
@@ -262,4 +263,4 @@ MIT License
 
 ---
 
-**Made with ❤️ for JNPF Community**
+**Made with ❤️ for Maven Community**

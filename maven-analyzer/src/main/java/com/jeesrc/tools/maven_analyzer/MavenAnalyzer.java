@@ -1,4 +1,4 @@
-package com.jnpf.analyzer;
+package com.jeesrc.tools.maven_analyzer;
 
 import picocli.CommandLine;
 import picocli.CommandLine.*;
